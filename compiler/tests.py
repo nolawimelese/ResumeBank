@@ -1,9 +1,12 @@
 import shutil
 import tempfile
 from datetime import date
+from io import BytesIO
+from types import SimpleNamespace
 from unittest import skipUnless
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
+from pypdf import PdfReader
 
 from bank.models import Bullet, Component, Coursework, Education, Link, Profile, Skill
 from presets.models import (
@@ -14,6 +17,97 @@ from . import services
 from .models import Resume
 
 HAS_PDFLATEX = shutil.which('pdflatex') is not None
+
+
+@skipUnless(HAS_PDFLATEX, 'pdflatex not on PATH')
+class SpacingTests(SimpleTestCase):
+    """Check rendered geometry: source-string checks cannot catch TeX glue bugs."""
+
+    def entry(self, title, text=None, category=Component.Category.EXPERIENCE):
+        return {
+            'component': Component(
+                category=category, title=title, organization='Organization',
+                start_date=date(2024, 1, 1),
+            ),
+            'bullets': [Bullet(text=text)] if text else [],
+        }
+
+    def compile_entries(self, entries, category=Component.Category.EXPERIENCE, educations=None):
+        tex = services.jinja_env().get_template('jakes.tex.j2').render(
+            preset=SimpleNamespace(include_gpa=True), profile=Profile(name='Spacing Test'),
+            header_parts=[], educations=educations or [], skill_groups=[],
+            honors=entries if category == Component.Category.HONOR else [],
+            sections=[] if category == Component.Category.HONOR else [
+                {'category': category, 'label': services.SECTION_TITLES[category], 'entries': entries},
+            ],
+        )
+        result = services.compile_tex(tex)
+        self.assertTrue(result.ok, result.error)
+        rows = []
+        for page_number, page in enumerate(PdfReader(BytesIO(result.pdf)).pages):
+            def visit(text, cm, tm, font, size):
+                if text.strip():
+                    rows.append((text.strip(), page_number, tm[5]))
+            page.extract_text(visitor_text=visit)
+        return rows, result.page_count
+
+    def position(self, rows, marker):
+        # Computer Modern kerning can extract "Fourth" as "F ourth".
+        marker = ''.join(marker.split())
+        matches = [(page, y) for text, page, y in rows if marker in ''.join(text.split())]
+        self.assertEqual(len(matches), 1, marker)
+        return matches[0]
+
+    def gap(self, rows, before, after):
+        before_page, before_y = self.position(rows, before)
+        after_page, after_y = self.position(rows, after)
+        self.assertEqual(before_page, after_page)
+        return before_y - after_y
+
+    def test_entry_gap_is_independent_of_final_bullet_wrapping(self):
+        for category in services.SECTION_TITLES:
+            with self.subTest(category=category):
+                rows, pages = self.compile_entries([
+                    self.entry('First Entry', 'Measured results across multiple teams. ' * 7 + 'WrappedTail', category),
+                    self.entry('Second Entry', 'ShortTail', category),
+                    self.entry('Third Entry', category=category),
+                    self.entry('Fourth Entry', category=category),
+                ], category)
+                self.assertEqual(pages, 1)
+                # Verify the fixture really wrapped before comparing its last line.
+                self.assertGreater(self.gap(rows, 'First Entry', 'WrappedTail'), 30)
+                wrapped_gap = self.gap(rows, 'WrappedTail', 'Second Entry')
+                short_gap = self.gap(rows, 'ShortTail', 'Third Entry')
+                self.assertAlmostEqual(wrapped_gap, short_gap, delta=0.2)
+                self.assertGreater(wrapped_gap, 17)
+                self.assertLess(wrapped_gap, 19)
+                self.assertGreater(self.gap(rows, 'Third Entry', 'Fourth Entry'), 12)
+
+    def test_honors_are_compact_with_or_without_coursework(self):
+        for with_degree, with_courses in [(False, False), (True, False), (True, True)]:
+            with self.subTest(degree=with_degree, courses=with_courses):
+                education = Education(school='Test School', degree='Science', start_date=date(2020, 1, 1))
+                rows, pages = self.compile_entries([
+                    self.entry('First Honor', category=Component.Category.HONOR),
+                    self.entry('Second Honor', category=Component.Category.HONOR),
+                    self.entry('Third Honor', 'HonorTail', Component.Category.HONOR),
+                    self.entry('Fourth Honor', category=Component.Category.HONOR),
+                ], Component.Category.HONOR, [
+                    {'education': education, 'courses': [Coursework(name='Statistics')] if with_courses else []},
+                ] if with_degree else [])
+                self.assertEqual(pages, 1)
+                self.assertGreater(self.gap(rows, 'First Honor', 'Second Honor'), 12)
+                self.assertLess(self.gap(rows, 'First Honor', 'Second Honor'), 18)
+                self.assertGreater(self.gap(rows, 'HonorTail', 'Fourth Honor'), 12)
+                if with_courses:
+                    self.assertGreater(self.gap(rows, 'Statistics', 'First Honor'), 12)
+
+    def test_page_breaks_keep_headings_with_their_first_bullet(self):
+        entries = [self.entry(f'Entry-{i:02d}', f'Bullet-{i:02d}') for i in range(30)]
+        rows, pages = self.compile_entries(entries)
+        self.assertGreater(pages, 1)
+        for i in range(30):
+            self.assertGreater(self.gap(rows, f'Entry-{i:02d}', f'Bullet-{i:02d}'), 20)
 
 
 class EscapeTests(TestCase):

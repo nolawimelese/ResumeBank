@@ -38,43 +38,35 @@
 
 \pdfgentounicode=1
 
-\newcommand{\resumeItem}[1]{
-  \item\small{
-    {#1 \vspace{-2pt}}
-  }
-}
+% List spacing lives here rather than in headings or category-specific offsets.
+% Finish each bullet paragraph while the bullet list's small font is active.
+\newcommand{\resumeItem}[1]{\item #1\par}
 
 \newcommand{\resumeSubheading}[4]{
-  \vspace{-2pt}\item
+  \item
     \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
       \textbf{#1} & #2 \\
       \textit{\small#3} & \textit{\small #4} \\
-    \end{tabular*}\vspace{-7pt}
+    \end{tabular*}\par
 }
 
 \newcommand{\resumeProjectHeading}[2]{
     \item
-    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
       \small#1 & #2 \\
-    \end{tabular*}\vspace{-7pt}
+    \end{tabular*}\par
 }
 
-% Like resumeProjectHeading, but packed tighter: honors are one-liners
-% listed back to back under Education. #3 is the skip after the heading:
-% -9pt with no bullets, -5pt to give a bullet list its usual gap.
-\newcommand{\resumeHonorHeading}[3]{
-    \item
-    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
-      \small#1 & #2 \\
-    \end{tabular*}\vspace{#3}
-}
-
-\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{-4pt}}
 \renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
-\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListStart}[1][]{%
+  \begin{itemize}[leftmargin=0.15in, label={}, topsep=0pt,
+    partopsep=0pt, parsep=0pt, itemsep=4.5pt, #1]}
 \newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
-\newcommand{\resumeItemListStart}{\begin{itemize}}
-\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+\newcommand{\resumeItemListStart}{%
+  \begingroup\small
+  \begin{itemize}[leftmargin=24.2pt, topsep=1pt,
+    partopsep=0pt, parsep=0pt, itemsep=2pt]}
+\newcommand{\resumeItemListEnd}{\end{itemize}\endgroup}
 
 \begin{document}
 
@@ -87,6 +79,7 @@
 \#{ ---------- Education ---------- }
 \BLOCK{if educations or honors }
 \section{Education}
+  \BLOCK{if educations }
   \resumeSubHeadingListStart
   \BLOCK{for item in educations }
     \BLOCK{set edu = item.education }
@@ -99,13 +92,15 @@
       \resumeItemListEnd
     \BLOCK{endif}
   \BLOCK{endfor}
-  \#{ Honors & scholarships render here, nested under Education (same list). }
-  \#{ Pull the first honor up to close the gap a coursework list leaves. }
-  \BLOCK{if honors and educations and educations[-1].courses }\vspace{-4pt}\BLOCK{endif}
+  \resumeSubHeadingListEnd
+  \BLOCK{endif}
+  \#{ Honors share the Education section, with a compact entry list. }
+  \BLOCK{if honors }
+  \resumeSubHeadingListStart[topsep=2pt, itemsep=2pt]
   \BLOCK{for item in honors }
     \BLOCK{set c = item.component }
-    \resumeHonorHeading
-      {\textbf{\VAR{c.title|latex}}\BLOCK{if c.organization } $|$ \emph{\VAR{c.organization|latex}}\BLOCK{endif}}{\VAR{c.start_date|date}}{\BLOCK{if item.bullets }-5pt\BLOCK{else}-9pt\BLOCK{endif}}
+    \resumeProjectHeading
+      {\textbf{\VAR{c.title|latex}}\BLOCK{if c.organization } $|$ \emph{\VAR{c.organization|latex}}\BLOCK{endif}}{\VAR{c.start_date|date}}
     \BLOCK{if item.bullets }
       \resumeItemListStart
       \BLOCK{for b in item.bullets }
@@ -115,6 +110,7 @@
     \BLOCK{endif}
   \BLOCK{endfor}
   \resumeSubHeadingListEnd
+  \BLOCK{endif}
 \BLOCK{endif}
 
 \#{ ---------- Component sections, in template order ---------- }
@@ -123,8 +119,6 @@
   \resumeSubHeadingListStart
   \BLOCK{for item in section.entries }
     \BLOCK{set c = item.component }
-    \#{ A bullet list leaves extra glue before the next entry; close it up. }
-    \BLOCK{if not loop.first and section.entries[loop.index0 - 1].bullets and section.category not in ('project', 'certification') }\vspace{-10pt}\BLOCK{endif}
     \BLOCK{if section.category == 'project' }
     \resumeProjectHeading
       {\textbf{\VAR{c.title|latex}}\BLOCK{if c.tech_stack } $|$ \emph{\VAR{c.tech_stack|latex}}\BLOCK{endif}}{\VAR{c.start_date|date_or_range(c.end_date)}}

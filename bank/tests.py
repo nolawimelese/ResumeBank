@@ -149,3 +149,19 @@ class SkillBoardTests(TestCase):
 
     def test_endpoints_are_post_only(self):
         self.assertEqual(self.client.get(reverse('bank:skill_add')).status_code, 405)
+
+
+class ProfilePhoneTests(TestCase):
+    def _form(self, phone):
+        from .forms import ProfileForm
+        return ProfileForm({'name': 'Jane', 'email': 'j@example.com', 'phone': phone, 'location': ''})
+
+    def test_formats_common_inputs(self):
+        for raw in ['5551234567', '555-123-4567', '555.123.4567', '+1 555 123 4567', '1 (555) 123-4567']:
+            form = self._form(raw)
+            self.assertTrue(form.is_valid(), raw)
+            self.assertEqual(form.cleaned_data['phone'], '(555) 123-4567')
+
+    def test_blank_allowed_and_bad_rejected(self):
+        self.assertEqual(self._form('').is_valid(), True)
+        self.assertIn('phone', self._form('555-1234').errors)

@@ -114,5 +114,7 @@ body.editor-page { max-width: 110rem; }
 .resume-sheet .rs-section { font-size: 12pt; font-weight: normal; font-variant: small-caps; margin: 0 0 .35em; padding-bottom: 1px; border-bottom: .5pt solid #000; }
 .resume-sheet .rs-row { display: flex; justify-content: space-between; gap: 1em; margin-left: .15in; }
 .resume-sheet .rs-small { font-size: 10pt; }
-.resume-sheet .rs-bullets { margin: .2em 0 0 .15in; padding-left: 24.2pt; font-size: 10pt; }  /* LaTeX's \leftmarginii: 2.2em at 11pt */
-.resume-sheet .rs-bullets li { margin-bottom: .1em; }
+/* Match resumeItemListStart: 1pt heading gap, 2pt between bullet paragraphs. */
+.resume-sheet .rs-bullets { margin: 1pt 0 0 .15in; padding-left: 24.2pt; font-size: 10pt; }
+.resume-sheet .rs-bullets li { margin-bottom: 2pt; }
+.resume-sheet .rs-bullets li:last-child { margin-bottom: 0; }

@@ -4,6 +4,8 @@ are single-level (Component -> Bullet, Education -> Coursework, Profile -> Link)
 the nested case the docs warn about is the preset builder, which does not use
 formsets at all (see presets.views.save).
 """
+import re
+
 from django import forms
 from django.forms import inlineformset_factory
 
@@ -18,6 +20,18 @@ class ProfileForm(forms.ModelForm):
     class Meta:
         model = Profile
         fields = ['name', 'email', 'phone', 'location']
+
+    def clean_phone(self):
+        """Store US numbers in one format: (555) 123-4567. Blank stays blank."""
+        raw = self.cleaned_data['phone']
+        digits = re.sub(r'\D', '', raw)
+        if not digits:
+            return ''
+        if len(digits) == 11 and digits.startswith('1'):
+            digits = digits[1:]
+        if len(digits) != 10:
+            raise forms.ValidationError('Enter a 10-digit US phone number.')
+        return f'({digits[:3]}) {digits[3:6]}-{digits[6:]}'
 
 
 class LinkForm(forms.ModelForm):
